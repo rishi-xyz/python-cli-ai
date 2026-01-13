@@ -1,8 +1,9 @@
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, RateLimitError, APIConnectionError, APIError
 from typing import Any, AsyncGenerator
 from dataclasses import dataclass
 from client.response.event_type import EventType
 from client.response.response import TextDelta, TokenUsage,StreamEvent
+import asyncio
 
 @dataclass
 class RequestArgs:
@@ -14,6 +15,7 @@ class LLMClient:
     # function to initialize the LLM Client
     def __init__(self) -> None: # init function returns nothing for now 
         self._client : AsyncOpenAI | None = None
+        self._max_retries:int = 5
 
     # Function to get / create client
     def get_client(self) -> AsyncOpenAI: # get client retutns AsuncOpenAI isntance for now 
@@ -42,14 +44,48 @@ class LLMClient:
             "messages":messages,
             "stream":stream
         }
-        if stream:
-            async for event in  self._stream_response(client,reqargs):
-                yield event
-            return
-        else:
-            event = await self._non_stream_response(client,reqargs)
-            yield event
-        return
+        for attempt in range(self._max_retries+1):
+            try:
+                if stream:
+                    async for event in  self._stream_response(client,reqargs):
+                        yield event
+                    return
+                else:
+                    event = await self._non_stream_response(client,reqargs)
+                    yield event
+                return
+            except RateLimitError as err:
+                if attempt < self._max_retries:
+                    wait_time = 2**attempt
+                    await asyncio.sleep(wait_time)
+                else:
+                    yield StreamEvent(
+                        type=EventType.ERROR,
+                        error= f'Rate limit exceeded: {err}',
+                    )
+                    return
+            except APIConnectionError as err:
+                if attempt < self._max_retries:
+                    wait_time = 2**attempt
+                    await asyncio.sleep(wait_time)
+                else:
+                    yield StreamEvent(
+                        type=EventType.ERROR,
+                        error= f'Connection Error: {err}',
+                    )
+                    return
+            except APIError as err:
+                yield StreamEvent(
+                    type=EventType.ERROR,
+                    error= f'API Error: {err}',
+                )
+                return
+            except Exception as err:
+                yield StreamEvent(
+                    type=EventType.ERROR,
+                    error=f'Unkown Error : {err}',
+                )
+                return
 
     # function for stream response 
     async def _stream_response(
