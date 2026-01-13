@@ -1,0 +1,83 @@
+from openai import AsyncOpenAI
+from typing import Any, AsyncGenerator
+from dataclasses import dataclass
+from client.response.event_type import EventType
+from client.response.response import TextDelta, TokenUsage,StreamEvent
+
+@dataclass
+class RequestArgs:
+    model:str
+    messsage:list
+    stream:bool
+
+class LLMClient:
+    # function to initialize the LLM Client
+    def __init__(self) -> None: # init function returns nothing for now 
+        self._client : AsyncOpenAI | None = None
+
+    # Function to get / create client
+    def get_client(self) -> AsyncOpenAI: # get client retutns AsuncOpenAI isntance for now 
+        if self._client is None:
+            self._client = AsyncOpenAI(
+                api_key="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",
+                base_url="https://openrouter.ai/api/v1",
+            )
+        return self._client
+    
+    #function to cloes the client
+    async def close(self) -> None:
+        if self._client:
+            await self._client.close()
+            self._client = None
+    
+    # function for chat
+    async def chat_completion(
+            self,
+            messages:list[dict[str,Any]], # list for previous messages, dict for two states that is role and message
+            stream:bool = True # if response should be streaming response or not , default true
+            ) -> AsyncGenerator[StreamEvent,None]:
+        client  = self.get_client()
+        reqargs:RequestArgs = {
+            "model":"mistralai/devstral-2512:free",
+            "messages":messages,
+            "stream":stream
+        }
+        if stream:
+            self._stream_response()
+        else:
+            event = await self._non_stream_response(client,reqargs)
+            yield event
+        return
+
+    # function for stream response 
+    async def _stream_response(self):
+        pass
+
+    # funtion for non stream response 
+    async def _non_stream_response(
+        self,
+        client:AsyncOpenAI,
+        reqargs: dict[str,Any] # request Arguments like model and list of message , stream option etc
+        ) -> StreamEvent:
+        response = await client.chat.completions.create(**reqargs) # de construct objects and pass every thing together
+        choice = response.choices[0]
+        message = choice.message
+        text_delta = None
+        usage = None
+        if message.content:
+            text_delta = TextDelta(content=message.content)
+
+        if response.usage:
+            usage = TokenUsage(
+                prompt_tokens=response.usage.prompt_tokens,
+                completion_tokens=response.usage.completion_tokens,
+                total_tokens= response.usage.total_tokens,
+                cached_tokens=response.usage.prompt_tokens_details.cached_tokens,
+            )
+        return StreamEvent(
+            type=EventType.MESSAGE_COMPLETE,
+            text_delta=text_delta,
+            finish_reason=choice.finish_reason,
+            usage=usage
+        )
+             
