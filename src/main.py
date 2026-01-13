@@ -1,14 +1,26 @@
 from client.init import LLMClient
 import asyncio
+import click
+from typing import Any
 
-async def main():
+async def runAgent(messages:dict[str,Any]):
     client = LLMClient()
+    async for event in client.chat_completion(messages,stream=True):
+        print(event)
+    return
+
+@click.command() # entire function is a command executable
+@click.argument("prompt", required=False)
+def main(
+    prompt: str | None,
+):
+    print(prompt)
     messages = [{
         "role":"user",
-        "content":"Hello"
+        "content":prompt
     }]
-    async for event in client.chat_completion(messages,stream=True):
-        print(event) 
+    asyncio.run(runAgent(messages)) 
     print("done")
+    return
 
-asyncio.run(main())
+main()
