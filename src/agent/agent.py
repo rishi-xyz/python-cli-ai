@@ -31,7 +31,6 @@ class Agent:
             elif event.type == StreamEventType.ERROR:
                 yield AgentEvent.agent_error(event.error or "Unknown Error Occured.")
         if response_text:
-            print(response_text)
             yield AgentEvent.text_complete(response_text)
 
     async def __aenter__(self) -> Agent:
