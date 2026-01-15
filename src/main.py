@@ -31,6 +31,12 @@ class CommandLineInterface:
                     self.tui.begin_assistant()
                     assitant_streaming = True
                 self.tui.stream_assistant_delta(content)
+            elif event.type == AgentEventType.TEXT_COMPLETE:
+                final_response = event.data.get("content")
+                if assitant_streaming:
+                    self.tui.end_assistant()
+                    assitant_streaming = False
+        return final_response
 
 @click.command() # entire function is a command executable
 @click.argument("prompt", required=True)
