@@ -35,7 +35,7 @@ class StreamEvent:
     usage: TokenUsage | None = None
 
     @classmethod
-    def stream_error(self,error_text,err):
+    def stream_error(cls,error_text,err):
         return cls(
             type = StreamEventType.ERROR,
             error = f'{error_text} : {err}',

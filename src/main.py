@@ -23,6 +23,7 @@ class CommandLineInterface:
             return None
         
         assitant_streaming = False
+        final_response : str | None = None
 
         async for event in self.agent.run(message):
             if event.type == AgentEventType.TEXT_DELTA:
@@ -36,6 +37,10 @@ class CommandLineInterface:
                 if assitant_streaming:
                     self.tui.end_assistant()
                     assitant_streaming = False
+            
+            elif event.type == AgentEventType.AGENT_ERROR:
+                error = event.data.get("error","Unknown error")
+                console.print(f"\n[error]Error:{error}[/error]") 
         return final_response
 
 @click.command() # entire function is a command executable
