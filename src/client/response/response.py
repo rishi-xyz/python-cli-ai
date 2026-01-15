@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
-from client.response.event_type import EventType
+from client.response.event_type import StreamEventType
 
 @dataclass
 class TextDelta:
@@ -28,8 +28,15 @@ class TokenUsage:
 
 @dataclass
 class StreamEvent:
-    type: EventType
+    type: StreamEventType
     text_delta:TextDelta | None = None
     error: str | None = None
     finish_reason : str | None = None
     usage: TokenUsage | None = None
+
+    @classmethod
+    def stream_error(self,error_text,err):
+        return cls(
+            type = StreamEventType.ERROR,
+            error = f'{error_text} : {err}',
+        )

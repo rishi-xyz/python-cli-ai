@@ -1,7 +1,7 @@
 from openai import AsyncOpenAI, RateLimitError, APIConnectionError, APIError
 from typing import Any, AsyncGenerator
 from dataclasses import dataclass
-from client.response.event_type import EventType
+from client.response.event_type import StreamEventType
 from client.response.response import TextDelta, TokenUsage,StreamEvent
 import asyncio
 
@@ -18,7 +18,7 @@ class LLMClient:
         self._max_retries:int = 5
 
     # Function to get / create client
-    def get_client(self) -> AsyncOpenAI: # get client retutns AsuncOpenAI isntance for now 
+    def get_client(self) -> AsyncOpenAI: # get client returns Async OpenAI isntance for now 
         if self._client is None:
             self._client = AsyncOpenAI(
                 api_key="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",
@@ -49,7 +49,6 @@ class LLMClient:
                 if stream:
                     async for event in  self._stream_response(client,reqargs):
                         yield event
-                    return
                 else:
                     event = await self._non_stream_response(client,reqargs)
                     yield event
@@ -59,32 +58,20 @@ class LLMClient:
                     wait_time = 2**attempt
                     await asyncio.sleep(wait_time)
                 else:
-                    yield StreamEvent(
-                        type=EventType.ERROR,
-                        error= f'Rate limit exceeded: {err}',
-                    )
+                    yield StreamEvent.stream_error("Rate limit exceeded",err)
                     return
             except APIConnectionError as err:
                 if attempt < self._max_retries:
                     wait_time = 2**attempt
                     await asyncio.sleep(wait_time)
                 else:
-                    yield StreamEvent(
-                        type=EventType.ERROR,
-                        error= f'Connection Error: {err}',
-                    )
+                    yield StreamEvent.stream_error("Connection Error",err)
                     return
             except APIError as err:
-                yield StreamEvent(
-                    type=EventType.ERROR,
-                    error= f'API Error: {err}',
-                )
+                yield StreamEvent.stream_error("API Error",err)
                 return
             except Exception as err:
-                yield StreamEvent(
-                    type=EventType.ERROR,
-                    error=f'Unkown Error : {err}',
-                )
+                yield StreamEvent.stream_error("Unknown Error",err)
                 return
 
     # function for stream response 
@@ -115,12 +102,12 @@ class LLMClient:
             
             if delta.content:
                 yield StreamEvent(
-                    type=EventType,
+                    type=StreamEventType.TEXT_DELTA,
                     text_delta = TextDelta(delta.content),
                 )
         
         yield StreamEvent(
-            type=EventType.MESSAGE_COMPLETE,
+            type=StreamEventType.MESSAGE_COMPLETE,
             finish_reason=finish_reason,
             usage=usage,
         )
@@ -147,9 +134,8 @@ class LLMClient:
                 cached_tokens=response.usage.prompt_tokens_details.cached_tokens,
             )
         return StreamEvent(
-            type=EventType.MESSAGE_COMPLETE,
+            type=StreamEventType.MESSAGE_COMPLETE,
             text_delta=text_delta,
             finish_reason=choice.finish_reason,
             usage=usage
         )
-             
