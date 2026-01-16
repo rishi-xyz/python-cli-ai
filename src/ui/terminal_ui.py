@@ -47,7 +47,7 @@ class TUI:
 
     def begin_assistant(self) -> None:
         self.console.print()
-        self.console.print(Rule(Text("AI Agent",style="assistant")))
+        self.console.print(Rule(Text("August",style="assistant")))
         self._assistant_stream_open = True
 
     def end_assistant(self) -> None:
